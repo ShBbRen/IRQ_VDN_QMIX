@@ -3,3 +3,4 @@ results/
 .codex
 __pycache__/
 *.out
+plots/

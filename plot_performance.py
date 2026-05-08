@@ -14,8 +14,7 @@ SEED_PATTERN = re.compile(r"seed(\d+)")
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--results_dir", default="results", type=str)
-    parser.add_argument("--metric", default="test_return_mean", type=str)
-    parser.add_argument("--output", default="performance.png", type=str)
+    parser.add_argument("--output_dir", default="plots", type=str)
     parser.add_argument("--smooth", default=0.6, type=float)
     parser.add_argument("--dpi", default=200, type=int)
     return parser.parse_args()
@@ -126,26 +125,38 @@ def plot_results(results_dir: str, metric: str, output: str, smooth: float, dpi:
         lower_smooth = smooth_curve(mean - std, smooth)
 
         color = colors.get(method, None)
-        label = f"{method.upper()} ({len(runs)} seeds)"
+        label = f"{method.upper()}"
         plt.plot(steps, mean_smooth, label=label, linewidth=2.2, color=color)
         plt.fill_between(steps, lower_smooth, upper_smooth, alpha=0.18, color=color)
 
     plt.xlabel("Environment Steps")
     plt.ylabel(metric)
-    plt.title(f"{metric} Across 3 Seeds")
+    plt.title(f"{metric}")
     plt.grid(True, linestyle="--", alpha=0.3)
     plt.legend()
     plt.tight_layout()
     plt.savefig(output, dpi=dpi)
+    plt.close()
     print(f"Saved plot to {output}")
 
 
 if __name__ == "__main__":
     args = parse_args()
-    plot_results(
-        results_dir=args.results_dir,
-        metric=args.metric,
-        output=args.output,
-        smooth=args.smooth,
-        dpi=args.dpi,
-    )
+    metrics = [
+        "test_return_mean",
+        "test_return_std",
+        "return_mean",
+        "return_std",
+    ]
+
+    os.makedirs(args.output_dir, exist_ok=True)
+
+    for metric in metrics:
+        output = os.path.join(args.output_dir, f"{metric}.png")
+        plot_results(
+            results_dir=args.results_dir,
+            metric=metric,
+            output=output,
+            smooth=args.smooth,
+            dpi=args.dpi,
+        )

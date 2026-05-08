@@ -131,7 +131,6 @@ class QMIX(object):
 		q_out = th.stack(q_out, dim=1)  # batch_size, episode_length, n_agents, action_dim
 		target_q_out = th.stack(target_q_out, dim=1).detach()  # batch_size, episode_length, n_agents, action_dim
 		
-		# 作业代码开始   
 		chosen_action_qvals = th.gather(q_out[:, :-1], dim=3, index=actions).squeeze(3)
 
 		mac_out_tp1 = q_out.clone().detach()[:, 1:]
@@ -153,7 +152,6 @@ class QMIX(object):
 		td_error = chosen_q_tot - targets.detach()
 		masked_td_error = td_error * mask
 		loss = (masked_td_error ** 2).sum() / mask.sum()
-		# 作业代码结束
 
 		# NOTE:
 		# you should calculate the q-learning loss and stroe it into 'loss'
