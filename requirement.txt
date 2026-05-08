@@ -1,0 +1,6 @@
+torch
+numpy==1.26
+matplotlib
+pettingzoo[mpe]<1.26
+pyyaml
+tensorboard

@@ -1,0 +1,26 @@
+# action selector
+epsilon_start: 1.0
+epsilon_finish: 0.05
+epsilon_anneal_time: 50000
+evaluation_epsilon: 0.0
+
+# learning param
+gamma: 0.99
+batch_size: 32 # Number of episodes to train on
+buffer_size: 5000 # Size of the replay buffer
+lr: 0.0003 # Learning rate for agents
+grad_norm_clip: 10 # Reduce magnitude of gradients above this L2 norm
+target_update_interval: 200
+
+# running param
+batch_size_run: 1
+test_nepisode: 10
+test_interval: 10000
+log_interval: 10000
+runner_log_interval: 2000
+learner_log_interval: 2000
+t_max: 1050000
+n_agents: 3
+
+name: "none"
+seed: 0
