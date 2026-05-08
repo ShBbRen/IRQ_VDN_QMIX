@@ -2,14 +2,16 @@
 
 set -e
 
-POLICY="${1:-iql}"
-SEED="${2:-0}"
+# 在这里统一配置要运行的 policy、seed 和 gpu
+POLICIES=("qmix")
+SEEDS=("0" "1" "2")
+GPUS=("0" "1" "2")
 ENV_NAME="${ARL_CONDA_ENV:-arl}"
 
-if [[ "${POLICY}" != "iql" && "${POLICY}" != "vdn" && "${POLICY}" != "qmix" && "${POLICY}" != "all" ]]; then
-    echo "Usage: bash run.sh [iql|vdn|qmix|all] [seed]"
-    exit 1
-fi
+validate_policy() {
+    local policy="$1"
+    [[ "${policy}" == "iql" || "${policy}" == "vdn" || "${policy}" == "qmix" ]]
+}
 
 if command -v conda >/dev/null 2>&1; then
     CONDA_BASE="$(conda info --base)"
@@ -21,14 +23,63 @@ fi
 run_one() {
     local policy="$1"
     local seed="$2"
-    echo "Running policy=${policy}, seed=${seed}"
-    python code/main.py --policy="${policy}" --seed="${seed}"
+    local gpu_id="$3"
+    echo "Running policy=${policy}, seed=${seed}, gpu=${gpu_id}"
+    CUDA_VISIBLE_DEVICES="${gpu_id}" python code/main.py --policy="${policy}" --seed="${seed}"
 }
 
-if [[ "${POLICY}" == "all" ]]; then
-    run_one iql "${SEED}"
-    run_one vdn "${SEED}"
-    run_one qmix "${SEED}"
-else
-    run_one "${POLICY}" "${SEED}"
-fi
+for policy in "${POLICIES[@]}"; do
+    if ! validate_policy "${policy}"; then
+        echo "Invalid policy: ${policy}"
+        exit 1
+    fi
+done
+
+for seed in "${SEEDS[@]}"; do
+    if ! [[ "${seed}" =~ ^-?[0-9]+$ ]]; then
+        echo "seed must be an integer, got: ${seed}"
+        exit 1
+    fi
+done
+
+for gpu_id in "${GPUS[@]}"; do
+    if ! [[ "${gpu_id}" =~ ^[0-9]+$ ]]; then
+        echo "gpu must be a non-negative integer, got: ${gpu_id}"
+        exit 1
+    fi
+done
+
+tasks=()
+for policy in "${POLICIES[@]}"; do
+    for seed in "${SEEDS[@]}"; do
+        tasks+=("${policy}:${seed}")
+    done
+done
+
+run_batch() {
+    local batch=("$@")
+    local pids=()
+    local i
+
+    for i in "${!batch[@]}"; do
+        local task="${batch[$i]}"
+        local gpu_id="${GPUS[$i]}"
+        local policy="${task%%:*}"
+        local seed="${task##*:}"
+
+        run_one "${policy}" "${seed}" "${gpu_id}" &
+        pids+=($!)
+    done
+
+    wait "${pids[@]}"
+}
+
+echo "Launching ${#tasks[@]} tasks across GPUs: ${GPUS[*]}"
+
+group_size=${#GPUS[@]}
+for ((start=0; start<${#tasks[@]}; start+=group_size)); do
+    batch=("${tasks[@]:start:group_size}")
+    run_batch "${batch[@]}"
+done
+
+echo "All tasks finished."

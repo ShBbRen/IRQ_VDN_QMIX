@@ -45,7 +45,7 @@ def evaluate_sequential(args, runner):
     for _ in range(args.test_nepisode):
         runner.run(test_mode=True)
 
-    if args.save_replay:
+    if getattr(args, "save_replay", False):
         runner.save_replay()
 
     runner.close_env()
@@ -152,7 +152,7 @@ def run_sequential(args, logger):
             logger.print_recent_stats()
             last_log_T = runner.t_env
 
-    if args.save_model:
+    if getattr(args, "save_model", False):
         # "results/models/{}".format(unique_token)
         logger.console_logger.info("Saving models to {}".format(args.result_path))
         agent.save(args.result_path)
