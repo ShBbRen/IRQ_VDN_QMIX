@@ -84,12 +84,18 @@ class VDN(object):
 		q_out = th.stack(q_out, dim=1)  # batch_size, episode_length, n_agents, action_dim
 		target_q_out = th.stack(target_q_out, dim=1).detach()  # batch_size, episode_length, n_agents, action_dim
 		
+		# 作业代码开始 
 		chosen_action_qvals = th.gather(q_out[:, :-1], dim=3, index=actions).squeeze(3)
 
+		mac_out_tp1 = q_out.clone().detach()[:, 1:]
 		target_q_out = target_q_out[:, 1:]
 		target_avail_actions = batch["avail_actions"][:, 1:]
-		target_q_out[target_avail_actions == 0] = -float("inf")
-		target_max_qvals = target_q_out.max(dim=3)[0]
+		ignore_action_tp1 = (target_avail_actions == 0) & (mask == 1).unsqueeze(-1)
+		mac_out_tp1[ignore_action_tp1] = -float("inf")
+		target_q_out[ignore_action_tp1] = -float("inf")
+		cur_max_actions = mac_out_tp1.argmax(dim=3, keepdim=True)
+		target_max_qvals = th.gather(target_q_out, 3, cur_max_actions).squeeze(3)
+		assert target_max_qvals.min().item() != -float("inf")
 
 		chosen_q_tot = chosen_action_qvals.sum(dim=2, keepdim=True)
 		target_q_tot = target_max_qvals.sum(dim=2, keepdim=True)
@@ -99,6 +105,7 @@ class VDN(object):
 		td_error = chosen_q_tot - targets.detach()
 		masked_td_error = td_error * mask
 		loss = (masked_td_error ** 2).sum() / mask.sum()
+		# 作业代码结束
 
 		# NOTE:
 		# you should calculate the q-learning loss and stroe it into 'loss'

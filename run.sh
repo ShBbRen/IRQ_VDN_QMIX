@@ -3,7 +3,7 @@
 set -e
 
 # 在这里统一配置要运行的 policy、seed 和 gpu
-POLICIES=("qmix")
+POLICIES=("iql" "vdn" "qmix")
 SEEDS=("0" "1" "2")
 GPUS=("0" "1" "2")
 ENV_NAME="${ARL_CONDA_ENV:-arl}"
