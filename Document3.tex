@@ -41,7 +41,37 @@
 
 \section{实现过程}
 
-首先...然后...
+本次作业中，我主要实现的是三个算法训练过程中 TD 目标值与损失函数的计算部分，也就是各文件中 \texttt{train()} 函数里标记出来的代码。
+
+\subsection{IQL 的实现部分}
+
+IQL 部分的核心是按智能体分别计算 Q-learning 目标。具体实现时，我先从当前网络输出的 \texttt{q\_out} 中，用 \texttt{gather} 取出各智能体在当前时刻实际执行动作对应的 Q 值 \texttt{chosen\_action\_qvals}。随后对下一时刻的动作价值进行处理：先利用 \texttt{avail\_actions} 将不可选动作的 Q 值置为负无穷，再在当前网络输出上选出贪心动作 \texttt{cur\_max\_actions}，最后从目标网络中取出这些动作对应的目标 Q 值 \texttt{target\_max\_qvals}。
+
+在得到下一时刻的最大目标 Q 值后，我按照 IQL 的形式构造 TD 目标：
+\[
+y_i = r_i + \gamma (1-\text{terminated}) Q_i^{target}
+\]
+然后计算当前 Q 值与目标值之间的 TD 误差，并结合 \texttt{mask} 过滤掉无效时间步，最终使用均方误差作为损失函数。这样实现后，每个智能体都是独立进行目标计算和误差回传的。
+
+\subsection{VDN 的实现部分}
+
+VDN 的实现与 IQL 前半部分基本一致，同样先取出当前动作对应的局部 Q 值，并通过动作掩码和目标网络得到下一时刻每个智能体的最大目标 Q 值。不同之处在于，VDN 不再直接对每个智能体分别计算损失，而是先在智能体维度上求和，构造联合价值。
+
+具体来说，我将当前时刻的局部动作价值求和得到 \texttt{chosen\_q\_tot}，将下一时刻的目标动作价值求和得到 \texttt{target\_q\_tot}，同时把各智能体的奖励也按维度求和得到 \texttt{reward\_tot}。随后按照
+\[
+y = r_{tot} + \gamma (1-\text{terminated}) Q_{tot}^{target}
+\]
+计算联合 TD 目标，并对当前联合价值和目标联合价值之间的误差求均方损失。也就是说，我实现的关键点是把逐个智能体的 Q 值整合成总价值，再围绕总价值进行更新。
+
+\subsection{QMIX 的实现部分}
+
+QMIX 部分前面获取局部 Q 值和目标 Q 值的步骤与 VDN 类似，区别在于联合价值的构造方式不同。对于当前时刻，我先取出每个智能体执行动作对应的局部 Q 值 \texttt{chosen\_action\_qvals}，再结合全局状态 \texttt{states[:, :-1]} 输入 mixer 网络，得到当前联合价值 \texttt{chosen\_q\_tot}。对于目标值部分，则将下一时刻每个智能体的最大目标 Q 值与下一时刻全局状态 \texttt{states[:, 1:]} 输入目标 mixer，得到 \texttt{target\_q\_tot}。
+
+在此基础上，我将各智能体奖励求和得到总奖励，并构造 QMIX 的 TD 目标：
+\[
+y = r_{tot} + \gamma (1-\text{terminated}) Q_{tot}^{target}
+\]
+最后同样计算 TD 误差，在 \texttt{mask} 的作用下仅对有效时间步统计均方损失。与 VDN 相比，这部分实现的关键在于不再直接对局部 Q 值求和，而是通过 mixer 网络结合全局状态生成联合动作价值。
 
 \section{实验效果}
 见图 \ref{performance}。重在对比IQL，VDN和QMIX之间的性能差距，分析差距原因。

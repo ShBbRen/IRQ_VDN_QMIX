@@ -49,37 +49,23 @@ for gpu_id in "${GPUS[@]}"; do
     fi
 done
 
-tasks=()
-for policy in "${POLICIES[@]}"; do
-    for seed in "${SEEDS[@]}"; do
-        tasks+=("${policy}:${seed}")
-    done
-done
+if [[ "${#SEEDS[@]}" -ne "${#GPUS[@]}" ]]; then
+    echo "SEEDS and GPUS must have the same length."
+    exit 1
+fi
 
-run_batch() {
-    local batch=("$@")
-    local pids=()
-    local i
+echo "Launching ${#POLICIES[@]} policies for each seed on GPUs: ${GPUS[*]}"
 
-    for i in "${!batch[@]}"; do
-        local task="${batch[$i]}"
-        local gpu_id="${GPUS[$i]}"
-        local policy="${task%%:*}"
-        local seed="${task##*:}"
-
+pids=()
+for i in "${!SEEDS[@]}"; do
+    seed="${SEEDS[$i]}"
+    gpu_id="${GPUS[$i]}"
+    for policy in "${POLICIES[@]}"; do
         run_one "${policy}" "${seed}" "${gpu_id}" &
         pids+=($!)
     done
-
-    wait "${pids[@]}"
-}
-
-echo "Launching ${#tasks[@]} tasks across GPUs: ${GPUS[*]}"
-
-group_size=${#GPUS[@]}
-for ((start=0; start<${#tasks[@]}; start+=group_size)); do
-    batch=("${tasks[@]:start:group_size}")
-    run_batch "${batch[@]}"
 done
+
+wait "${pids[@]}"
 
 echo "All tasks finished."
